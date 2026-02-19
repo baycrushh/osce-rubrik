@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UKMPPD OSCE: Rubrik Digital & Simulator</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Chosen Palette: Clinical Calm (Slate, Teal, Emerald) -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 450px;
+        }
+        .rubric-card { transition: all 0.3s ease; }
+        .rubric-card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .score-btn.active { ring-width: 2px; ring-offset-width: 2px; }
+        
+        /* Custom list style for insights */
+        .insight-list { list-style-type: decimal; padding-left: 1.25rem; margin-top: 0.5rem; space-y: 0.25rem; }
+        .insight-list li { margin-bottom: 0.25rem; }
+        .insight-list-bullet { list-style-type: disc; padding-left: 1.25rem; margin-top: 0.25rem; }
+        
+        /* Scrollable description box for longer content */
+        .desc-box { max-height: 150px; overflow-y: auto; scrollbar-width: thin; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- Navbar -->
+    <nav class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <!-- Logo & Brand -->
+                    <div class="flex-shrink-0 flex items-center gap-3">
+                        <a href="https://ingenio.id/" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2">
+                            <!-- Menggunakan logo Ingenio dengan fallback ke teks jika gagal load -->
+                            <img src="https://ingenio.id/wp-content/uploads/2021/07/logo-ingenio-new.png" 
+                                 alt="Ingenio Logo" 
+                                 class="h-10 w-auto object-contain"
+                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+                            <!-- Fallback Text Branding (Hidden by default, shown if image fails) -->
+                            <div class="hidden">
+                                <span class="text-2xl text-teal-600 font-bold">INGENIO</span>
+                            </div>
+                        </a>
+                        <div class="h-6 w-px bg-slate-300 mx-2"></div> <!-- Separator -->
+                        <div class="flex flex-col">
+                            <span class="text-lg font-bold text-slate-700 leading-tight">OSCE</span>
+                            <span class="text-xs font-medium text-slate-500">Digital Rubric</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button onclick="switchView('explorer')" id="nav-explorer" class="text-sm font-medium text-teal-600 px-3 py-2 rounded-md bg-teal-50 hover:bg-teal-100 transition">Eksplorasi Rubrik</button>
+                    <button onclick="switchView('simulator')" id="nav-simulator" class="text-sm font-medium text-slate-500 px-3 py-2 rounded-md hover:bg-slate-100 transition">Simulator Ujian</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- Intro Section -->
+        <div class="mb-8 text-center sm:text-left">
+            <h1 class="text-3xl font-bold text-slate-900 mb-2">Panduan Penilaian & Simulasi</h1>
+            <p class="text-slate-600 max-w-3xl">
+                Aplikasi interaktif ini mendetailkan prinsip-prinsip penilaian kompetensi dokter berdasarkan standar UKMPPD.
+                Gunakan tab <strong>Eksplorasi</strong> untuk mempelajari detail prinsip, dan tab <strong>Simulator</strong> untuk latihan penilaian mandiri.
+            </p>
+        </div>
+
+        <!-- VIEW: RUBRIK EXPLORER -->
+        <div id="view-explorer" class="block animate-fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Left: Competency List -->
+                <div class="lg:col-span-4 space-y-2">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+                        <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-4">Daftar Kompetensi</h2>
+                        <div id="competency-list" class="space-y-1">
+                            <!-- Buttons generated by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Detail View -->
+                <div class="lg:col-span-8">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 min-h-[500px]">
+                        <div id="detail-header" class="mb-6 border-b border-slate-100 pb-4">
+                            <span class="inline-block px-2 py-1 bg-teal-100 text-teal-800 text-xs font-semibold rounded mb-2">Kompetensi</span>
+                            <h2 id="detail-title" class="text-2xl font-bold text-slate-900">Pilih Kompetensi</h2>
+                            <p id="detail-desc" class="text-slate-500 mt-1">Klik salah satu kompetensi di sebelah kiri untuk melihat detail penilaian.</p>
+                        </div>
+
+                        <!-- Score Cards Grid -->
+                        <div id="score-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <!-- Score 0 -->
+                            <div class="rubric-card bg-red-50 border border-red-100 rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-bold text-red-700">Skor 0</span>
+                                    <span class="text-xs font-medium bg-white text-red-600 px-2 py-1 rounded border border-red-200">Gagal</span>
+                                </div>
+                                <p class="text-sm text-slate-700" id="text-0">Pilih kompetensi...</p>
+                            </div>
+                            <!-- Score 1 -->
+                            <div class="rubric-card bg-orange-50 border border-orange-100 rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-bold text-orange-700">Skor 1</span>
+                                    <span class="text-xs font-medium bg-white text-orange-600 px-2 py-1 rounded border border-orange-200">Kurang</span>
+                                </div>
+                                <p class="text-sm text-slate-700" id="text-1">...</p>
+                            </div>
+                            <!-- Score 2 -->
+                            <div class="rubric-card bg-yellow-50 border border-yellow-100 rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-bold text-yellow-700">Skor 2</span>
+                                    <span class="text-xs font-medium bg-white text-yellow-600 px-2 py-1 rounded border border-yellow-200">Cukup</span>
+                                </div>
+                                <p class="text-sm text-slate-700" id="text-2">...</p>
+                            </div>
+                            <!-- Score 3 -->
+                            <div class="rubric-card bg-emerald-50 border border-emerald-100 rounded-lg p-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="font-bold text-emerald-700">Skor 3</span>
+                                    <span class="text-xs font-medium bg-white text-emerald-600 px-2 py-1 rounded border border-emerald-200">Kompeten</span>
+                                </div>
+                                <p class="text-sm text-slate-700" id="text-3">...</p>
+                            </div>
+                        </div>
+
+                        <!-- Key Insight Box -->
+                        <div class="mt-6 bg-slate-50 border border-slate-200 rounded-lg p-4">
+                            <h3 class="font-semibold text-slate-900 mb-2 flex items-center gap-2">
+                                <span>💡</span> Prinsip Penilaian & Tips
+                            </h3>
+                            <div id="key-insight" class="text-sm text-slate-600 leading-relaxed">
+                                Pilih kompetensi untuk melihat tips lulus.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: SIMULATOR -->
+        <div id="view-simulator" class="hidden animate-fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Left: Assessment Form -->
+                <div class="lg:col-span-7">
+                    <!-- Added pb-20 to ensure scrolling space if list is long -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 pb-20">
+                        <div class="flex justify-between items-center mb-6">
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-900">Lembar Penilaian Mandiri</h2>
+                                <p class="text-xs text-slate-400 mt-1">Arahkan kursor ke tombol angka untuk melihat detail kriteria.</p>
+                            </div>
+                            <button onclick="resetSimulator()" class="text-sm text-red-500 hover:text-red-700 font-medium px-3 py-1 rounded border border-red-100 hover:bg-red-50 transition">Reset</button>
+                        </div>
+                        
+                        <div id="simulator-form" class="space-y-4">
+                            <!-- Generated by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Visualization -->
+                <div class="lg:col-span-5">
+                    <div class="sticky top-24 space-y-6">
+                        
+                        <!-- Radar Chart Card -->
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                            <h3 class="text-lg font-bold text-slate-900 mb-4 text-center">Profil Kompetensi</h3>
+                            <div class="chart-container mx-auto">
+                                <canvas id="radarChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Summary Card -->
+                        <div class="bg-slate-900 rounded-xl shadow-lg p-6 text-white">
+                            <h3 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-2">Total Estimasi Skor</h3>
+                            <div class="flex items-baseline gap-2 mb-4">
+                                <span id="total-score-display" class="text-4xl font-bold text-teal-400">0</span>
+                                <span class="text-slate-400">/ 24</span>
+                            </div>
+                            
+                            <!-- Progress Bar -->
+                            <div class="w-full bg-slate-700 rounded-full h-2.5 mb-4">
+                                <div id="score-progress" class="bg-teal-500 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+
+                            <div id="feedback-text" class="p-3 rounded bg-slate-800 border border-slate-700 text-sm">
+                                Mulai penilaian untuk melihat status kelulusan.
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-12 py-8">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-slate-500 text-sm">Sumber: Dokumen RUBRIK PENILAIAN UKMPPD OSCE ACTUAL MARK</p>
+            <p class="text-slate-400 text-xs mt-2">Aplikasi ini adalah alat bantu belajar visual. Selalu rujuk dokumen asli untuk detail resmi.</p>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- DATA STRUCTURE ---
+        const rubricData = [
+            {
+                id: 1,
+                title: "Anamnesis",
+                scores: {
+                    0: "Peserta ujian TIDAK memfasilitasi pasien untuk menceritakan kesakitannya.",
+                    1: "Memfasilitasi pasien, namun sebagian besar pertanyaan TIDAK relevan, TIDAK akurat, atau TIDAK adekuat.",
+                    2: "Memfasilitasi pasien, namun sebagian KECIL pertanyaan tidak relevan, akurat, atau adekuat.",
+                    3: "Memfasilitasi pasien dengan pertanyaan yang sesuai untuk mendapatkan informasi RELEVAN, AKURAT, dan ADEKUAT."
+                },
+                insight: `<strong>Wajib: Rapporting & Pertanyaan Terbuka</strong><br>
+                          Mulai dengan bina suasana nyaman & identitas. Harus mencakup <strong>8 ASPEK</strong>:
+                          <ul class="insight-list">
+                            <li>Keluhan Utama (KU) & Telaah</li>
+                            <li>Keluhan Tambahan (KT) & Telaah</li>
+                            <li>Riwayat Penyakit Terdahulu (RPT)</li>
+                            <li>Riwayat Penggunaan Obat (RPO) & Efek Samping</li>
+                            <li>Riwayat Penyakit Keluarga (RPK)</li>
+                            <li>Kebiasaan</li>
+                            <li>Status Gizi</li>
+                            <li>Lingkungan & Sosioekonomi</li>
+                          </ul>
+                          <em>Tips: Jika tidak ada instruksi anamnesis, boleh minta resume rekam medik.</em>`,
+                plainInsight: "Rapporting, Pertanyaan Terbuka, dan 8 Aspek Wajib (KU, RPT, RPO, RPK, Kebiasaan, Gizi, Sos-Ek).",
+                weight: 1 
+            },
+            {
+                id: 2,
+                title: "Pemeriksaan Fisik",
+                scores: {
+                    0: "Tidak melakukan PF yang sesuai masalah klinik.",
+                    1: "Melakukan PF sesuai masalah klinik, tapi TEKNIK SALAH atau tidak cuci tangan.",
+                    2: "Cuci tangan (sebelum & sesudah) + PF sesuai masalah + Teknik Benar.",
+                    3: "Cuci tangan + PF sesuai masalah + Teknik Benar + SISTEMATIK/RUNUT."
+                },
+                insight: `<strong>Checklist Mutlak (Prinsip Safety & Standard):</strong>
+                          <ul class="insight-list">
+                            <li>Lakukan <strong>Informed Consent</strong>.</li>
+                            <li><strong>Cuci Tangan SEBELUM (WAJIB).</strong></li>
+                            <li>Lakukan pemeriksaan dengan memperhatikan <strong>kenyamanan</strong> pasien.</li>
+                            <li>Lakukan dengan <strong>Teknik Benar</strong> (sesuai literatur).</li>
+                            <li>Lakukan secara <strong>Sistematik/Runut</strong> (Head-to-toe / IPPA).</li>
+                            <li><strong>Cuci Tangan SETELAH (WAJIB).</strong></li>
+                            <li>Sampaikan resume hasil ke pasien dengan bahasa sederhana.</li>
+                          </ul>`,
+                plainInsight: "Informed Consent, Cuci Tangan (Awal & Akhir), Teknik Benar, Sistematik, Sampaikan Hasil.",
+                weight: 1
+            },
+            {
+                id: 3,
+                title: "Interpretasi/Prosedur",
+                scores: {
+                    0: "Tes tidak sesuai masalah ATAU salah interpretasi total.",
+                    1: "Tes sesuai tapi TIDAK LENGKAP ATAU interpretasi tidak lengkap.",
+                    2: "Lengkap TAPI tidak menyampaikan prosedur/hasil ke pasien (atau penyampaian salah).",
+                    3: "Lengkap DAN menjelaskan kepada pasien dengan tepat."
+                },
+                insight: `<strong>Prinsip Ketepatan Terminologi:</strong><br>
+                          Sebutkan pemeriksaan dengan nama yang <strong>JELAS & BAKU</strong>.
+                          <ul class="insight-list-bullet">
+                            <li>Contoh Salah: "Cek darah", "Rontgen dada".</li>
+                            <li>Contoh Benar: "Darah Lengkap", "Foto Thoraks posisi erect proyeksi PA".</li>
+                          </ul>
+                          <strong>Prinsip Komunikasi Hasil:</strong> Jangan simpan hasil sendiri. Jelaskan interpretasi kepada pasien sebelum lanjut ke tahap berikutnya.`,
+                plainInsight: "Gunakan terminologi medis baku (Darah Lengkap, bukan rutin). Jelaskan hasil ke pasien.",
+                weight: 1
+            },
+            {
+                id: 4,
+                title: "Diagnosis",
+                scores: {
+                    0: "Tidak dapat menentukan diagnosis maupun DD.",
+                    1: "Hanya dapat menetapkan SATU diagnosis banding.",
+                    2: "Menetapkan beberapa diagnosis banding tapi TIDAK LENGKAP.",
+                    3: "Menetapkan Diagnosis Kerja dan Diagnosis Banding yang LENGKAP sesuai masalah."
+                },
+                insight: `<strong>Prinsip Diagnosis Lengkap (4 Unsur):</strong><br>
+                          Diagnosis harus mencakup: 1. Klinis, 2. Etiologi, 3. Lokasi (Anatomis/Sisi), 4. Derajat/Grade.
+                          <ul class="insight-list-bullet">
+                            <li>Contoh: "Paresis Nervus VII perifer (Klinis) e.c Bells Palsy (Etiologi)".</li>
+                            <li>Contoh: "Open fractur grade II (Derajat) o/t Cruris dextra (Lokasi)".</li>
+                          </ul>
+                          <strong>Diagnosis Banding:</strong> Sebutkan sebanyak mungkin yang relevan.`,
+                plainInsight: "Diagnosis Kerja harus spesifik (Etiologi, Lokasi, Grade). DD harus relevan & banyak.",
+                weight: 1
+            },
+            {
+                id: 5,
+                title: "Tatalaksana Non-Farmako",
+                scores: {
+                    0: "Tidak melakukan, atau melakukan tapi salah/tidak sesuai.",
+                    1: "Melakukan sesuai masalah tapi TIDAK LENGKAP.",
+                    2: "Lengkap sesuai masalah TAPI tidak menyampaikan alasan/prosedur.",
+                    3: "Lengkap sesuai masalah DAN menyampaikan ALASAN serta PROSEDUR tindakan."
+                },
+                insight: `<strong>Prinsip Informed Consent Tindakan:</strong><br>
+                          Sebelum melakukan tindakan (infus, hecting, kateter, dll), peserta <strong>HARUS</strong> menjelaskan:
+                          <ul class="insight-list">
+                            <li><strong>ALASAN (Indikasi):</strong> Mengapa tindakan ini perlu dilakukan?</li>
+                            <li><strong>PROSEDUR:</strong> Apa yang akan dilakukan pada tubuh pasien?</li>
+                          </ul>
+                          Tanpa penjelasan ini, skor maksimal tertahan di 2 meskipun teknik tindakan sempurna.`,
+                plainInsight: "Jelaskan ALASAN (Indikasi) dan PROSEDUR terlebih dahulu sebelum melakukan tindakan.",
+                weight: 1
+            },
+            {
+                id: 6,
+                title: "Tatalaksana Farmako",
+                scores: {
+                    0: "Obat tidak tepat.",
+                    1: "Memilih obat dengan menerapkan BEBERAPA prinsip.",
+                    2: "Memilih obat dengan TEPAT SESUAI 5 PRINSIP, tapi penulisan resep TIDAK LENGKAP.",
+                    3: "Tepat 5 Prinsip DAN menuliskan resep dengan LENGKAP dan BENAR."
+                },
+                insight: `<strong>Prinsip 5 TEPAT Pemberian Obat:</strong>
+                          <ul class="insight-list">
+                            <li>Tepat <strong>Indikasi</strong></li>
+                            <li>Tepat <strong>Dosis</strong></li>
+                            <li>Tepat <strong>Sediaan</strong> (Tablet/Sirup/Inj)</li>
+                            <li>Tepat <strong>Cara Pemberian</strong></li>
+                            <li>Tepat <strong>Harga</strong> (Rasional)</li>
+                          </ul>
+                          <strong>Syarat Kelengkapan Resep:</strong>
+                          Kop, Tanggal, Nama Obat (R/), Jumlah (No), Signa (Frekuensi, Cara), dan Paraf Dokter.`,
+                plainInsight: "Hafalkan 5 Tepat (Indikasi, Dosis, Sediaan, Cara, Harga) & Format Resep Lengkap.",
+                weight: 1
+            },
+            {
+                id: 7,
+                title: "Komunikasi & Edukasi",
+                scores: {
+                    0: "Sama sekali tidak melakukan 4 prinsip komunikasi.",
+                    1: "Menerapkan SALAH SATU dari 4 prinsip.",
+                    2: "Menerapkan 2-3 dari 4 prinsip.",
+                    3: "Menerapkan SELURUH (4) prinsip komunikasi."
+                },
+                insight: `<strong>4 Prinsip Komunikasi Efektif:</strong>
+                          <ul class="insight-list">
+                            <li><strong>Bina Hubungan Baik:</strong> Salam, kontak mata, empati.</li>
+                            <li><strong>Gali Informasi:</strong> Active listening, open questions.</li>
+                            <li><strong>Partisipasi Pasien:</strong> Diskusi keputusan (Shared Decision Making).</li>
+                            <li><strong>Edukasi/Penyuluhan:</strong> Sesuai masalah.</li>
+                          </ul>
+                          <strong>Wajib di Akhir Sesi:</strong> Tanya "Ada yang masih belum dimengerti/jelas?"`,
+                plainInsight: "4 Prinsip (Bina hubungan, Gali info, Partisipasi, Edukasi) + Pertanyaan Penutup.",
+                weight: 1
+            },
+            {
+                id: 8,
+                title: "Perilaku Profesional",
+                scores: {
+                    0: "Tidak minta izin & tidak melakukan poin profesionalisme.",
+                    1: "Minta izin lisan + melakukan 1-2 poin profesionalisme.",
+                    2: "Minta izin lisan + melakukan 3 poin profesionalisme.",
+                    3: "Minta izin lisan + melakukan LENGKAP 5 poin profesionalisme."
+                },
+                insight: `<strong>Prinsip Utama: IZIN LISAN & PRIORITAS KASUS</strong><br>
+                          <strong>5 Poin Profesionalisme:</strong>
+                          <ul class="insight-list">
+                            <li><strong>Patient Safety:</strong> Hati-hati, tidak membahayakan.</li>
+                            <li><strong>Kenyamanan:</strong> Menghargai privasi & nyeri.</li>
+                            <li><strong>Prioritas:</strong> Triage yang benar.</li>
+                            <li><strong>Respect:</strong> Rasa hormat.</li>
+                            <li><strong>Keterbatasan:</strong> Tahu kapan harus merujuk/konsul.</li>
+                          </ul>
+                          <em>Ingat: Kasus Emergency = Tatalaksana (ABC) DULU, baru Anamnesis.</em>`,
+                plainInsight: "Izin Lisan, Safety, Comfort, Prioritas (Emergency vs Non), Respect, Batasan Diri.",
+                weight: 1
+            }
+        ];
+
+        // --- STATE MANAGEMENT ---
+        let currentView = 'explorer';
+        let selectedCompetencyId = 1;
+        let userScores = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0 };
+        let radarChartInstance = null;
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderCompetencyList();
+            renderDetailView(1);
+            renderSimulatorForm();
+            initRadarChart();
+            updateSimulationResults();
+        });
+
+        // --- CORE FUNCTIONS ---
+
+        function switchView(viewName) {
+            currentView = viewName;
+            
+            // Toggle Content
+            document.getElementById('view-explorer').className = viewName === 'explorer' ? 'block animate-fade-in' : 'hidden';
+            document.getElementById('view-simulator').className = viewName === 'simulator' ? 'block animate-fade-in' : 'hidden';
+
+            // Toggle Nav Buttons
+            const btnExp = document.getElementById('nav-explorer');
+            const btnSim = document.getElementById('nav-simulator');
+            
+            if (viewName === 'explorer') {
+                btnExp.className = "text-sm font-medium text-teal-600 px-3 py-2 rounded-md bg-teal-50 hover:bg-teal-100 transition";
+                btnSim.className = "text-sm font-medium text-slate-500 px-3 py-2 rounded-md hover:bg-slate-100 transition";
+            } else {
+                btnExp.className = "text-sm font-medium text-slate-500 px-3 py-2 rounded-md hover:bg-slate-100 transition";
+                btnSim.className = "text-sm font-medium text-teal-600 px-3 py-2 rounded-md bg-teal-50 hover:bg-teal-100 transition";
+                // Resize chart when showing tab
+                if(radarChartInstance) radarChartInstance.resize();
+            }
+        }
+
+        // --- EXPLORER LOGIC ---
+
+        function renderCompetencyList() {
+            const listContainer = document.getElementById('competency-list');
+            listContainer.innerHTML = '';
+
+            rubricData.forEach(comp => {
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left px-4 py-3 rounded-lg text-sm font-medium transition flex justify-between items-center ${comp.id === selectedCompetencyId ? 'bg-teal-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-50 hover:text-teal-600'}`;
+                btn.onclick = () => renderDetailView(comp.id);
+                btn.innerHTML = `
+                    <span>${comp.id}. ${comp.title}</span>
+                    <span class="${comp.id === selectedCompetencyId ? 'text-teal-200' : 'text-slate-300'}">→</span>
+                `;
+                listContainer.appendChild(btn);
+            });
+        }
+
+        function renderDetailView(id) {
+            selectedCompetencyId = id;
+            renderCompetencyList(); // Re-render to update active class
+
+            const data = rubricData.find(c => c.id === id);
+            
+            // Animate transition
+            const detailContainer = document.getElementById('detail-header').parentElement;
+            detailContainer.classList.add('opacity-50');
+            
+            setTimeout(() => {
+                document.getElementById('detail-title').innerText = `${data.id}. ${data.title}`;
+                
+                document.getElementById('text-0').innerText = data.scores[0];
+                document.getElementById('text-1').innerText = data.scores[1];
+                document.getElementById('text-2').innerText = data.scores[2];
+                document.getElementById('text-3').innerText = data.scores[3];
+                
+                // Changed to innerHTML to support list tags in insights
+                document.getElementById('key-insight').innerHTML = data.insight;
+                
+                detailContainer.classList.remove('opacity-50');
+            }, 150);
+        }
+
+        // --- SIMULATOR LOGIC ---
+
+        function renderSimulatorForm() {
+            const container = document.getElementById('simulator-form');
+            container.innerHTML = '';
+
+            rubricData.forEach(comp => {
+                const card = document.createElement('div');
+                card.className = "p-4 rounded-lg border border-slate-200 hover:shadow-md transition bg-slate-50/50";
+                card.innerHTML = `
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-3">
+                        <h4 class="font-bold text-slate-800 text-sm sm:text-base">${comp.id}. ${comp.title}</h4>
+                        <div class="flex gap-2">
+                            ${[0, 1, 2, 3].map(score => `
+                                <button 
+                                    onmouseenter="showScoreDetail(${comp.id}, ${score})"
+                                    onmouseleave="resetScoreDetail(${comp.id})"
+                                    onclick="updateScore(${comp.id}, ${score})"
+                                    class="score-btn w-10 h-10 rounded-full text-sm font-bold border transition shadow-sm
+                                    ${getScoreBtnClass(comp.id, score)}"
+                                    id="btn-${comp.id}-${score}"
+                                >
+                                    ${score}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                    
+                    <!-- Dynamic Description Box -->
+                    <div id="desc-${comp.id}" class="desc-box text-sm text-slate-600 bg-white p-3 rounded-md border border-slate-100 transition-all duration-300 min-h-[3.5rem] flex items-center">
+                        <span class="block w-full"><span class="font-semibold text-teal-600">💡 Tips:</span> ${comp.plainInsight}</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // --- HOVER INTERACTION LOGIC ---
+
+        function showScoreDetail(id, score) {
+            const descEl = document.getElementById(`desc-${id}`);
+            const text = rubricData.find(c => c.id === id).scores[score];
+            
+            // Determine styling based on score
+            let bgClass = 'bg-slate-50 border-slate-200';
+            let titleColor = 'text-slate-700';
+            
+            if(score === 0) { bgClass = 'bg-red-50 border-red-100 text-red-900'; titleColor = 'text-red-700'; }
+            if(score === 1) { bgClass = 'bg-orange-50 border-orange-100 text-orange-900'; titleColor = 'text-orange-700'; }
+            if(score === 2) { bgClass = 'bg-yellow-50 border-yellow-100 text-yellow-900'; titleColor = 'text-yellow-700'; }
+            if(score === 3) { bgClass = 'bg-emerald-50 border-emerald-100 text-emerald-900'; titleColor = 'text-emerald-700'; }
+
+            descEl.className = `desc-box text-sm p-3 rounded-md transition-all duration-200 border shadow-sm ${bgClass} min-h-[3.5rem] flex items-center`;
+            descEl.innerHTML = `<span class="block w-full"><span class="font-bold ${titleColor}">Skor ${score}:</span> ${text}</span>`;
+        }
+
+        function resetScoreDetail(id) {
+            const descEl = document.getElementById(`desc-${id}`);
+            const comp = rubricData.find(c => c.id === id);
+            
+            // Revert to "Tips" style
+            descEl.className = "desc-box text-sm text-slate-600 bg-white p-3 rounded-md border border-slate-100 transition-all duration-300 min-h-[3.5rem] flex items-center";
+            descEl.innerHTML = `<span class="block w-full"><span class="font-semibold text-teal-600">💡 Tips:</span> ${comp.plainInsight}</span>`;
+        }
+
+        function getScoreBtnClass(compId, score) {
+            const isSelected = userScores[compId] === score;
+            const baseClass = isSelected ? 'ring-2 ring-offset-1 scale-105' : 'bg-white hover:bg-slate-50 text-slate-500 border-slate-200';
+            
+            let colorClass = '';
+            if (isSelected) {
+                if (score === 0) colorClass = 'bg-red-500 text-white ring-red-500 border-red-500';
+                if (score === 1) colorClass = 'bg-orange-500 text-white ring-orange-500 border-orange-500';
+                if (score === 2) colorClass = 'bg-yellow-500 text-white ring-yellow-500 border-yellow-500';
+                if (score === 3) colorClass = 'bg-emerald-500 text-white ring-emerald-500 border-emerald-500';
+            }
+
+            return `${baseClass} ${colorClass}`;
+        }
+
+        function updateScore(compId, score) {
+            userScores[compId] = score;
+            renderSimulatorForm(); // Refresh buttons to update active state
+            updateSimulationResults();
+        }
+
+        function resetSimulator() {
+            Object.keys(userScores).forEach(k => userScores[k] = 0);
+            renderSimulatorForm();
+            updateSimulationResults();
+        }
+
+        function updateSimulationResults() {
+            // Update Chart
+            const scores = rubricData.map(c => userScores[c.id]);
+            radarChartInstance.data.datasets[0].data = scores;
+            radarChartInstance.update();
+
+            // Calculate Total
+            const total = scores.reduce((a, b) => a + b, 0);
+            const maxScore = rubricData.length * 3; // 24
+            const percentage = (total / maxScore) * 100;
+
+            // Update UI Stats
+            document.getElementById('total-score-display').innerText = total;
+            document.getElementById('score-progress').style.width = `${percentage}%`;
+
+            // Feedback Logic
+            const feedbackEl = document.getElementById('feedback-text');
+            let feedback = '';
+            let color = '';
+
+            if (percentage < 50) { 
+                feedback = 'Status: TIDAK LULUS. Perlu perbaikan signifikan di banyak area.';
+                color = 'text-red-400';
+            } else if (percentage < 70) { 
+                feedback = 'Status: BORDERLINE. Berisiko. Pastikan tidak ada komponen yang nilai 0.';
+                color = 'text-orange-400';
+            } else if (percentage < 85) { 
+                feedback = 'Status: LULUS. Kompetensi baik, pertahankan konsistensi.';
+                color = 'text-emerald-400';
+            } else { 
+                feedback = 'Status: SUPERIOR. Penampilan sangat baik dan profesional.';
+                color = 'text-teal-300 font-bold';
+            }
+            
+            feedbackEl.innerHTML = `<span class="${color}">${feedback}</span>`;
+        }
+
+        // --- CHART JS SETUP ---
+
+        function initRadarChart() {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            
+            radarChartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: rubricData.map(d => `${d.id}. ${d.title.split(' ')[0]}`),
+                    datasets: [{
+                        label: 'Skor Saat Ini',
+                        data: rubricData.map(c => userScores[c.id]),
+                        fill: true,
+                        backgroundColor: 'rgba(20, 184, 166, 0.2)', // Teal-500 with opacity
+                        borderColor: 'rgb(20, 184, 166)',
+                        pointBackgroundColor: 'rgb(255, 255, 255)',
+                        pointBorderColor: '#0d9488',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: '#0d9488'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: '#e2e8f0' },
+                            grid: { color: '#e2e8f0' },
+                            pointLabels: {
+                                font: { size: 11, family: 'Inter' },
+                                color: '#475569'
+                            },
+                            suggestedMin: 0,
+                            suggestedMax: 3,
+                            ticks: { stepSize: 1, display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1e293b',
+                            titleFont: { family: 'Inter', size: 13 },
+                            bodyFont: { family: 'Inter', size: 12 },
+                            padding: 10,
+                            cornerRadius: 4,
+                            callbacks: {
+                                label: function(context) {
+                                    return `Skor: ${context.raw}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
